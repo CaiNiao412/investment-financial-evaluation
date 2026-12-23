@@ -53,8 +53,9 @@
       var prev = input.general.loads && input.general.loads.length ? input.general.loads[input.general.loads.length - 1] : 1;
       return isNum(prev) ? prev : 1;
     });
-    var invS = fitArray(input.financing.investmentShares, B, function (i) {
-      return i < B - 1 ? 0 : 1;   // 新增年份默认前几年 0、最后一年 1，保持合计 100%
+    // 新增年份补 0：原各年占比保持不变、合计仍为 100%（新补年份默认不投资，由用户按需调整）
+    var invS = fitArray(input.financing.investmentShares, B, function () {
+      return 0;
     });
     var loanS = fitArray(input.financing.loanShares, B, function () {
       var prev = input.financing.loanShares && input.financing.loanShares.length ? input.financing.loanShares[input.financing.loanShares.length - 1] : 0.4;
@@ -189,6 +190,14 @@
     if (isNum(rt.surplusReserveRate) && isNum(rt.surplusWelfareRate) &&
         rt.surplusReserveRate + rt.surplusWelfareRate > 1 + 1e-9) {
       err('revenueTax.surplusWelfareRate', '盈余公积金与盈余公益金比例之和不应超过 100%');
+    }
+    var inv = input.investment || {};
+    var ib = inv.building || {}, ie = inv.equipment || {}, io = inv.other || {};
+    var invItems = [ib.mainQty, ib.mainPrice, ib.auxQty, ib.auxPrice, ie.main, ie.aux, io.land, io.startup, io.patent];
+    if (invItems.every(isNum)) {
+      var investBase = ib.mainQty * ib.mainPrice + ib.auxQty * ib.auxPrice + ie.main + ie.aux +
+        io.land + io.startup + io.patent;
+      if (investBase <= 0) err('investment.building.mainQty', '建设投资各项合计应大于 0，否则投资与收益类指标无意义');
     }
     var sens = input.sensitivity || {};
     if (!isNum(sens.delta) || sens.delta <= 0 || sens.delta > 0.5) {
@@ -615,9 +624,10 @@
     var totalInvest = constructionInvest + constructionInterest + a.wc[N];
     var totalCapital = 0, totalDebtWc = 0;
     for (t = 1; t <= N; t++) { totalCapital += capYear[t]; totalDebtWc += a.wcLoan[t]; }
-    var totalDebt = 0;
-    for (t = 1; t <= B; t++) totalDebt += debtYear[t];
+    var totalDebt = 0, totalBorrowBuild = 0;
+    for (t = 1; t <= B; t++) { totalDebt += debtYear[t]; totalBorrowBuild += loanYear[t]; }
     totalDebt += totalDebtWc;
+    var hasDebt = totalBorrowBuild + totalDebtWc > 1e-9;
     var ebitN = a.profitTotal[normalYear] + a.totalInterest[normalYear];
 
     // 合计（运营期各年之和）
@@ -662,12 +672,13 @@
       summary: {
         normalYear: normalYear,
         totalInvest: totalInvest, totalCapital: totalCapital, totalDebt: totalDebt, wcTotal: a.wc[N],
-        totalBorrowBuild: (function () { var s = 0; for (var q = 1; q <= B; q++) s += loanYear[q]; return s; })(),
+        totalBorrowBuild: totalBorrowBuild,
         wcLoanTotal: totalDebtWc,
         roi: totalInvest > 0 ? ebitN / totalInvest : null,
         roe: totalCapital > 0 ? a.afterTax[normalYear] / totalCapital : null,
         icr: icr[normalYear], dscr: dscr[normalYear], bep: a.bep[normalYear],
-        repayPeriod: O
+        // 无建设期借款且无流动资金借款时，借款偿还期不适用
+        repayPeriod: hasDebt ? O : null
       }
     };
 

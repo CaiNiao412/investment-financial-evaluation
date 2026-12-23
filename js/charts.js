@@ -164,7 +164,7 @@
         var len = Math.abs(r.coef) / axisMax * half;
         var xFrom = r.coef >= 0 ? zero : zero - len;
         out.push('<rect x="' + xFrom.toFixed(1) + '" y="' + (cy - 10) + '" width="' + Math.max(len, 1.5).toFixed(1) + '" height="20" rx="3" class="' + (r.coef >= 0 ? 'sens-pos' : 'sens-neg') + '"></rect>');
-        out.push('<text x="' + (bx1 + 12) + '" y="' + (cy - 2) + '" class="sens-val ' + (r.coef >= 0 ? 'is-pos' : 'is-neg') + '">S = ' + (r.coef >= 0 ? '+' : '') + r.coef.toFixed(2) + '</text>');
+        out.push('<text x="' + (bx1 + 12) + '" y="' + (cy - 2) + '" class="sens-val ' + (r.coef >= 0 ? 'is-pos' : 'is-neg') + '">S = ' + (r.coef >= 0 ? '+' : '') + r.coef.toFixed(4) + '</text>');
         out.push('<text x="' + (bx1 + 12) + '" y="' + (cy + 13) + '" class="sens-sub">临界点 ' + (r.critical === null || !isFinite(r.critical) ? '—' : (r.critical >= 0 ? '+' : '') + (r.critical * 100).toFixed(2) + '%') + '</text>');
       } else {
         out.push('<text x="' + (zero - 6) + '" y="' + (cy + 4) + '" text-anchor="end" class="sens-sub">基准 NPV ≤ 0，S 不适用</text>');

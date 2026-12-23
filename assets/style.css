@@ -170,11 +170,13 @@ button { font-family: inherit; }
 }
 .verdict.is-ok { border-left-color: var(--pos); background: linear-gradient(90deg, #f0fdf7 0%, #ffffff 55%); }
 .verdict.is-bad { border-left-color: var(--neg); background: linear-gradient(90deg, #fef2f2 0%, #ffffff 55%); }
+.verdict.is-na { border-left-color: var(--warn); background: linear-gradient(90deg, #fffbeb 0%, #ffffff 55%); }
 .verdict-tag {
   display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; margin-bottom: 4px;
 }
 .verdict.is-ok .verdict-tag { background: #d1fae5; color: #065f46; }
 .verdict.is-bad .verdict-tag { background: #fee2e2; color: #991b1b; }
+.verdict.is-na .verdict-tag { background: #fef3c7; color: #92400e; }
 .verdict h2 { font-size: 21px; line-height: 1.35; }
 .verdict-sub { margin: 3px 0 0; font-size: 13px; color: var(--ink-2); }
 .verdict-debt { margin: 5px 0 0; font-size: 12.5px; color: var(--muted); }
@@ -455,6 +457,7 @@ button { font-family: inherit; }
 .tstat .ts b { color: inherit; font-weight: 700; }
 .tstat .ts.is-ok { color: var(--pos); }
 .tstat .ts.is-bad { color: var(--neg); }
+.tstat .ts.is-na { color: var(--warn); }
 .trial-info { margin: 7px 0 0; font-size: 12px; color: var(--muted); line-height: 1.65; }
 .trial-info b { color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .trial-err { margin: 4px 0 0; font-size: 12.5px; color: var(--warn); }
@@ -554,6 +557,8 @@ button { font-family: inherit; }
   .print-report .fin-table tr { break-inside: avoid; page-break-inside: avoid; }
   .print-report .fin-table td.ref { min-width: 0; font-size: 7pt; }
   .print-report .fin-table td.num, .print-report .fin-table th.num { white-space: nowrap; }
+  .print-report .fin-table thead { display: table-header-group; }
+  .print-report .pseg-head { font-size: 8pt; font-weight: 700; color: #0f172a; margin: 6px 0 2px; break-after: avoid; page-break-after: avoid; }
   .print-report .tbl-note { font-size: 7.5pt; line-height: 1.55; margin-top: 4px; break-inside: auto; }
   .print-report .ind-grid { margin-top: 6px; break-inside: avoid; }
   .print-report .ind-title { font-size: 9pt; }
@@ -565,6 +570,11 @@ button { font-family: inherit; }
   .print-report.is-wide .fin-table { font-size: 5.6pt; }
   .print-report.is-wide .fin-table th { font-size: 5.4pt; padding: 1px 2px; }
   .print-report.is-wide .fin-table td { padding: 1px 2px; }
+  .print-report.is-wide .fin-table.is-split { font-size: 7.5pt; }
+  .print-report.is-wide .fin-table.is-split th { font-size: 7pt; padding: 2px 3px; }
+  .print-report.is-wide .fin-table.is-split td { padding: 2px 3px; }
+  .print-report .fin-table.is-split td.num, .print-report .fin-table.is-split th.num { white-space: normal; overflow-wrap: anywhere; }
+  .print-report.is-wide .fin-table:not(.is-split) td.num, .print-report.is-wide .fin-table:not(.is-split) th.num { white-space: normal; overflow-wrap: anywhere; }
   .pr-end { margin-top: 14px; text-align: center; font-size: 8pt; color: #64748b; line-height: 1.7; break-inside: avoid; }
   .pr-invalid { margin: 30px auto; padding: 16px; border: 1px solid #fca5a5; background: #fef2f2; color: #7f1d1d; border-radius: 8px; font-size: 11pt; }
 }

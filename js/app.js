@@ -494,9 +494,17 @@
   function renderVerdict(R) {
     var g = state.input.general;
     var criteria = judgeCriteria(R.ind.all_post, g);
-    var feasible = criteria.every(function (c) { return c.pass; });
     var nFail = criteria.filter(function (c) { return !c.pass && !c.na; }).length;
     var nNa = criteria.filter(function (c) { return c.na; }).length;
+    // 三态结论：存在不满足项 → 未达基准；无不满足但存在无法判断项 → 无法完全判断；全部满足 → 可行
+    var vState = nFail > 0 ? 'bad' : (nNa > 0 ? 'na' : 'ok');
+    var vCls = vState === 'ok' ? 'is-ok' : (vState === 'bad' ? 'is-bad' : 'is-na');
+    var vTag = vState === 'ok' ? '✓ 财务可行' : (vState === 'bad' ? '✕ 未达基准' : '! 无法完全判断');
+    var vTitle = vState === 'ok' ? '项目在财务上可行' : (vState === 'bad' ? '项目未达到基准要求' : '项目无法完全判断');
+    var vSub;
+    if (vState === 'ok') vSub = '全部投资·所得税后 4 项基准判断全部满足。';
+    else if (vState === 'bad') vSub = '共有 ' + nFail + ' 项基准判断未满足' + (nNa ? '、' + nNa + ' 项无法判断' : '') + '，详见右侧判定依据。';
+    else vSub = '全部投资·所得税后 4 项基准判断中，' + (4 - nNa) + ' 项满足、' + nNa + ' 项无法判断（详见右侧判定依据），不据此判定为可行或不可行。';
 
     var debtText = debtAssessment(R).text;
 
@@ -516,16 +524,16 @@
     });
 
     els.verdictBox.innerHTML =
-      '<div class="verdict ' + (feasible ? 'is-ok' : 'is-bad') + '">' +
+      '<div class="verdict ' + vCls + '">' +
         '<div class="verdict-main">' +
-          '<div class="verdict-tag">' + (feasible ? '✓ 财务可行' : '✕ 未达基准') + '</div>' +
-          '<h2>' + (feasible ? '项目在财务上可行' : '项目未达到基准要求') + '</h2>' +
-          '<p class="verdict-sub">' + (feasible ? '全部投资·所得税后 4 项基准判断全部满足。' : '共有 ' + nFail + ' 项基准判断未满足' + (nNa ? '、' + nNa + ' 项无法判断' : '') + '，详见右侧判定依据。') + '</p>' +
+          '<div class="verdict-tag">' + vTag + '</div>' +
+          '<h2>' + vTitle + '</h2>' +
+          '<p class="verdict-sub">' + vSub + '</p>' +
           '<p class="verdict-debt">' + esc(debtText) + '</p>' +
         '</div>' +
         '<div class="verdict-crits">' + critHTML + '</div>' +
       '</div>' +
-      '<p class="verdict-note">判断口径：全部投资·所得税后；基准收益率、基准回收期取自左侧参数（可修改）。判定项：NPV ≥ 0、IRR ≥ 基准收益率、静态回收期 ≤ 基准、动态回收期 ≤ 基准。' +
+      '<p class="verdict-note">判断口径：全部投资·所得税后；基准收益率、基准回收期取自左侧参数（可修改）。判定项：NPV ≥ 0、IRR ≥ 基准收益率、静态回收期 ≤ 基准、动态回收期 ≤ 基准（结果“无法求解/未回收”且计算期未超过基准时记为无法判断）。' +
       (multi.length ? ' <span class="warn-inline">注意：IRR 存在多个解（' + esc(multi.join('；')) + '），已取最小非负根。</span>' : '') + '</p>';
   }
 
@@ -585,8 +593,10 @@
       kv('利息备付率 ICR', s.icr === null ? '—' : fmt2(s.icr), '倍', icrTag, false) +
       kv('偿债备付率 DSCR', s.dscr === null ? '—' : fmt2(s.dscr), '倍', dscrTag, false) +
       kv('盈亏平衡点 BEP', s.bep === null ? '—' : fmtPct(s.bep), '', '', false).replace('<i class="unit"></i>', '') +
-      kv('借款偿还期', fmt2(s.repayPeriod), '年', '', false) +
-      '<p class="card-foot">正常年 = 首个达产年（生产负荷 100%）；ICR、DSCR 的 2 倍 / 1.3 倍为参考标准。公式见「口径说明」。</p>' +
+      (s.repayPeriod === null
+        ? kv('借款偿还期', '—', '', '<em class="tag na">无借款·不适用</em>', false)
+        : kv('借款偿还期', fmt2(s.repayPeriod), '年', '', false)) +
+      '<p class="card-foot">正常年 = 首个达产年（生产负荷 100%）；ICR、DSCR 的 2 倍 / 1.3 倍为参考标准；无借款时借款偿还期不适用。公式见「口径说明」。</p>' +
       '</div>';
 
     els.cardsBox.innerHTML = html;
@@ -625,7 +635,7 @@
         : (failed.length ? '未满足项：' + failed.map(function (c) { return esc(c.short) + '（' + esc(c.val) + '）'; }).join('、') + '。' : '') +
           (unsure.length ? '无法判断项：' + unsure.map(function (c) { return esc(c.short) + '（' + esc(c.val) + '）'; }).join('、') + '。' : ''));
     items.push(insightItem(profKind, profOk ? '✓' : (profKind === 'bad' ? '✕' : '!'),
-      '盈利能力 · ' + (profOk ? '达到基准' : '未达基准'), profHtml));
+      '盈利能力 · ' + (profOk ? '达到基准' : (failed.length ? '未达基准' : '无法完全判断')), profHtml));
 
     // ② 偿债能力
     var debt = debtAssessment(R);
@@ -823,6 +833,8 @@
     var failed = criteria.filter(function (c) { return !c.pass && !c.na; });
     var unsure = criteria.filter(function (c) { return c.na; });
     var notOk = failed.length || unsure.length;
+    var trialState = failed.length ? 'bad' : (unsure.length ? 'na' : 'ok');
+    var trialTag = failed.length ? '未达基准' : (unsure.length ? '无法完全判断' : '财务可行');
     var sel = els.trialFactor.options[els.trialFactor.selectedIndex];
     var optText = sel ? sel.text : tr.factor;
 
@@ -835,7 +847,7 @@
         els.trialChip.innerHTML = '试算中：<b>' + esc(optText) + '</b>（' + (pct > 0 ? '+' : '') + pct + '%）→ 全部投资税后 NPV <b>' +
           fmtMoney(tp.npv) + '</b> 万元' +
           (dpct !== null ? '（较当前 ' + fmtSignedMoney(dn) + ' 万元 / ' + fmtSignedPct(dpct) + '）' : '') +
-          '，试算判定 <b>' + (notOk ? '未达基准' : '财务可行') + '</b>。上方图表与明细仍为当前参数。';
+          '，试算判定 <b>' + trialTag + '</b>。上方图表与明细仍为当前参数。';
       }
     }
 
@@ -852,25 +864,30 @@
       : '较当前 <b>' + fmtSignedMoney(dn) + '</b> 万元' + (dpct !== null ? '（' + fmtSignedPct(dpct) + '）' : '');
     var npvSubCls = done ? '' : (dn < 0 ? 'is-bad' : (dn > 0 ? 'is-ok' : ''));
 
-    var irrOk = tp.irr !== null && tp.irr >= g.benchmarkRate - 1e-12;
+    // 副指标与判定表同口径三态：满足 / 不满足 / 无法判断（na 仅在计算期未超过基准且未回收、或 IRR 无解时出现）
+    function st3(c) { return c.na ? 'na' : (c.pass ? 'ok' : 'bad'); }
+    function txt3(c) { return c.na ? '无法判断' : (c.pass ? '满足' : '不满足'); }
+
     var irrVal = tp.irr === null ? '无法求解' : fmtPct(tp.irr);
-    var irrSub = '标准 ≥ ' + fmtPct(g.benchmarkRate) + ' · ' + (irrOk ? '达标' : '未达标');
+    var irrSub = '标准 ≥ ' + fmtPct(g.benchmarkRate) + ' · ' + txt3(criteria[1]);
 
-    var spOk = tp.staticPayback !== null && tp.staticPayback <= g.benchmarkPaybackStatic + 1e-12;
     var spVal = tp.staticPayback === null ? '计算期内未回收' : fmt2(tp.staticPayback) + ' <span class="unit">年</span>';
-    var spSub = '标准 ≤ ' + fmt2(g.benchmarkPaybackStatic) + ' 年 · ' + (spOk ? '达标' : '未达标');
+    var spSub = '标准 ≤ ' + fmt2(g.benchmarkPaybackStatic) + ' 年 · ' + txt3(criteria[2]);
 
-    var dpOk = tp.dynamicPayback !== null && tp.dynamicPayback <= g.benchmarkPaybackDynamic + 1e-12;
     var dpVal = tp.dynamicPayback === null ? '计算期内未回收' : fmt2(tp.dynamicPayback) + ' <span class="unit">年</span>';
-    var dpSub = '标准 ≤ ' + fmt2(g.benchmarkPaybackDynamic) + ' 年 · ' + (dpOk ? '达标' : '未达标');
+    var dpSub = '标准 ≤ ' + fmt2(g.benchmarkPaybackDynamic) + ' 年 · ' + txt3(criteria[3]);
+
+    var trialSub = notOk
+      ? (failed.length ? '未满足：' + failed.map(function (c) { return esc(c.short); }).join('、') : '') +
+        (unsure.length ? (failed.length ? '；' : '') + '无法判断：' + unsure.map(function (c) { return esc(c.short); }).join('、') : '')
+      : '四项基准全部满足';
 
     var html = '<p class="trial-lead">' + lead + '</p><div class="trial-stats">' +
       stat('全部投资税后 NPV', fmtMoney(tp.npv) + ' <span class="unit">万元</span>', tp.npv < 0 ? 'is-neg' : '', npvSub, npvSubCls) +
-      stat('全部投资税后 IRR', irrVal, tp.irr === null ? 'is-neg' : '', irrSub, irrOk ? 'is-ok' : 'is-bad') +
-      stat('静态投资回收期', spVal, tp.staticPayback === null ? 'is-neg' : '', spSub, spOk ? 'is-ok' : 'is-bad') +
-      stat('动态投资回收期', dpVal, tp.dynamicPayback === null ? 'is-neg' : '', dpSub, dpOk ? 'is-ok' : 'is-bad') +
-      stat('试算方案判定', '<span class="tag ' + (notOk ? 'bad' : 'ok') + '">' + (notOk ? '未达基准' : '财务可行') + '</span>', '',
-        notOk ? (failed.length ? '未满足：' + failed.map(function (c) { return esc(c.short); }).join('、') : '') + (unsure.length ? (failed.length ? '；' : '') + '无法判断：' + unsure.map(function (c) { return esc(c.short); }).join('、') : '') : '四项基准全部满足', notOk ? 'is-bad' : 'is-ok') +
+      stat('全部投资税后 IRR', irrVal, tp.irr === null ? 'is-neg' : '', irrSub, 'is-' + st3(criteria[1])) +
+      stat('静态投资回收期', spVal, tp.staticPayback === null ? 'is-neg' : '', spSub, 'is-' + st3(criteria[2])) +
+      stat('动态投资回收期', dpVal, tp.dynamicPayback === null ? 'is-neg' : '', dpSub, 'is-' + st3(criteria[3])) +
+      stat('试算方案判定', '<span class="tag ' + trialState + '">' + trialTag + '</span>', '', trialSub, 'is-' + trialState) +
       '</div>';
 
     // 敏感性参考（同一口径：全部投资税后 NPV，±δ 中心差分）
@@ -1433,15 +1450,18 @@
     function npvStr(v) { return v < 0 ? '<span class="neg">' + fmtMoney(v) + '</span>' : fmtMoney(v); }
     var html = '<div class="tbl"><div class="tbl-meta"><h4>敏感性分析表</h4><span class="tbl-unit">指标：全部投资·所得税后 NPV（万元）</span></div><div class="table-scroll"><table class="fin-table plain sens-table">';
     html += '<thead><tr><th>排序</th><th>因素</th><th class="num">NPV（−' + fmtPctPlain(s.delta) + '）</th><th class="num">NPV（基准）</th><th class="num">NPV（+' + fmtPctPlain(s.delta) + '）</th><th class="num">敏感度系数 S</th><th class="num">临界点</th></tr></thead><tbody>';
+    // 只有至少一个因素的 S 可计算时才标注“最敏感”；基准 NPV ≤ 0 时全为不适用，按因素原始顺序列示
+    var hasCoef = s.rows.some(function (r) { return r.coef !== null; });
     s.order.forEach(function (k, i) {
       var r = byKey[k];
       if (!r) return;
-      html += '<tr' + (i === 0 ? ' class="key-row"' : '') + '><td class="num">' + (i + 1) + '</td><td>' + esc(r.label) + (i === 0 ? ' <em class="tag ok">最敏感</em>' : '') + '</td>' +
+      var top = hasCoef && i === 0;
+      html += '<tr' + (top ? ' class="key-row"' : '') + '><td class="num">' + (i + 1) + '</td><td>' + esc(r.label) + (top ? ' <em class="tag ok">最敏感</em>' : '') + '</td>' +
         '<td class="num">' + npvStr(r.minus) + '</td><td class="num">' + npvStr(r.base) + '</td><td class="num">' + npvStr(r.plus) + '</td>' +
         '<td class="num">' + fmtCoef(r.coef) + '</td><td class="num">' + fmtCrit(r.critical) + '</td></tr>';
     });
     html += '</tbody></table></div>';
-    var note = '分析指标：全部投资·所得税后净现值 NPV（基准 ' + fmtMoney(s.base) + ' 万元），各因素按 ±' + fmtPctPlain(s.delta) + ' 变动后按同一套报表逻辑重新计算全部附表。<br>敏感度系数 S = [NPV(+δ) − NPV(−δ)] ÷ NPV(0) ÷ (2δ)，S > 0 表示同向变动，|S| 越大越敏感；临界点 = −NPV(0) ÷ [（NPV(+δ) − NPV(−δ)）÷ (2δ)]（线性近似，即使基准 NPV ≤ 0 也可计算）。基准 NPV ≤ 0 时 S 不适用。<br>因素调整规则：<b>建设投资</b> → 建筑工程单价、设备购置费、其他费用（土地征用费、开办费、专利技术使用费）同比例变动（建设期利息、折旧随之变动）；<b>营业收入</b> → 产品单价；<b>经营成本</b> → 单位产品原材料成本、单位产品燃料动力成本、人均年工资福利费、修理费率同比例变动（其他费用综合费率不变）。<br>提示：原工作簿「盈亏平衡分析和敏感行分析」页为教材例 3-3 的旧数据（NPV 328.91 等），与本案例无关；本系统按本案例参数重新计算。';
+    var note = '分析指标：全部投资·所得税后净现值 NPV（基准 ' + fmtMoney(s.base) + ' 万元），各因素按 ±' + fmtPctPlain(s.delta) + ' 变动后按同一套报表逻辑重新计算全部附表。<br>敏感度系数 S = [NPV(+δ) − NPV(−δ)] ÷ NPV(0) ÷ (2δ)，S > 0 表示同向变动，|S| 越大越敏感；临界点 = −NPV(0) ÷ [（NPV(+δ) − NPV(−δ)）÷ (2δ)]（线性近似，即使基准 NPV ≤ 0 也可计算）。基准 NPV ≤ 0 时 S 不适用，本表按因素原始顺序列示、不标注“最敏感”。<br>因素调整规则：<b>建设投资</b> → 建筑工程单价、设备购置费、其他费用（土地征用费、开办费、专利技术使用费）同比例变动（建设期利息、折旧随之变动）；<b>营业收入</b> → 产品单价；<b>经营成本</b> → 单位产品原材料成本、单位产品燃料动力成本、人均年工资福利费、修理费率同比例变动（其他费用综合费率不变）。<br>提示：原工作簿「盈亏平衡分析和敏感行分析」页为教材例 3-3 的旧数据（NPV 328.91 等），与本案例无关；本系统按本案例参数重新计算。';
     return html + tblClose(note);
   }
 
@@ -1525,9 +1545,9 @@
     html += row4('5', '盈亏平衡点 BEP（生产能力利用率）', 1, '', indVal(s.bep, 'pct'), '正常年（第 ' + R.normalYear + ' 年）');
     html += row4('6', '利息备付率 ICR', 1, '', indVal(s.icr, 'times'), '正常年；参考 ≥ 2');
     html += row4('7', '偿债备付率 DSCR', 1, '', indVal(s.dscr, 'times'), '正常年；参考 ≥ 1.3');
-    html += row4('8', '借款偿还期', 1, '', fmt2(s.repayPeriod) + ' 年', '运营期 ' + R.O + ' 年内还清');
+    html += row4('8', '借款偿还期', 1, '', s.repayPeriod === null ? '—' : fmt2(s.repayPeriod) + ' 年', s.repayPeriod === null ? '无借款，不适用' : '运营期 ' + R.O + ' 年内还清');
     html += '</tbody>';
-    html += tblClose('本表对应原工作簿「汇总表」（原表该页为空，指标由本系统按各附表数据计算）。ROI = 正常年息税前利润（利润总额 + 利息支出）÷ 项目总投资；ROE = 正常年税后利润 ÷ 项目资本金；BEP = 固定成本 ÷（营业收入 − 税金及附加 − 可变成本）；ICR、DSCR 公式见附表 3 脚注。全部投资/资本金的 IRR、NPV、回收期与右侧摘要卡片一致。');
+    html += tblClose('本表对应原工作簿「汇总表」（原表该页为空，指标由本系统按各附表数据计算）。ROI = 正常年息税前利润（利润总额 + 利息支出）÷ 项目总投资；ROE = 正常年税后利润 ÷ 项目资本金；BEP = 固定成本 ÷（营业收入 − 税金及附加 − 可变成本）；ICR、DSCR 公式见附表 3 脚注。全部投资/资本金的 IRR、NPV、回收期与右侧摘要卡片一致。借款偿还期：存在建设投资借款或流动资金借款时按运营期上限列示（期内还清）；无借款时为“—”（不适用）。');
     return html;
   }
 
@@ -1626,7 +1646,7 @@
   }
   function fileStamp() {
     var d = new Date();
-    return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '-' + pad2(d.getHours()) + pad2(d.getMinutes());
+    return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '-' + pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds());
   }
 
   function diffInputPaths(a, b) {
@@ -1923,9 +1943,11 @@
     note('3. 敏感性分析：全部投资·所得税后 NPV 对营业收入、经营成本、建设投资 ±δ 变动的敏感度系数与临界点。');
     note('4. 输入参数：导出时左侧表单中的全部参数（当前值与示例值对照，并标注是否修改）。');
     note('5. 说明：本页。');
+    note('窗口冻结：单表结构的明细表（附表1～附表12 与敏感性分析，共 13 个工作表）冻结顶部 3 行（标题、元信息、表头）；「输入参数」冻结前 3 行；「评价汇总」、附表11-1、附表11-2（含多块内容）与「说明」不冻结。');
     sec('二、数据说明');
     note('金额单位为万元；金额、百分比、系数等按页面显示精度（金额与百分数 2 位小数、敏感度系数及 4 位小数百分数 4 位）以数值存储并设置对应显示格式；评价汇总中带「万元 / 年 / 倍」后缀的指标值同样以数值存储（单位见指标名称），均可直接排序、汇总或继续计算；分项与合计可能因显示舍入存在 ±0.01 级尾差，精确关系以未舍入计算（页面、Word 报告）为准；「—」表示该格无数据、不适用或为 0（见表下注释）。');
-    note('特殊文字：「无法求解」= IRR 在 −99.99%～1000% 内无解；「计算期内未回收」= 累计净现金流量始终为负，回收期无解；「不适用」= 指标分母 ≤ 0（如 ICR/DSCR、基准 NPV ≤ 0 时的敏感度系数）。');
+    note('特殊文字：「无法求解」= IRR 在 −99.99%～1000% 内无解（含无变号或根高于 1000% 的极端情形）；「计算期内未回收」= 累计净现金流量始终为负，回收期无解；「不适用」= 指标分母 ≤ 0（如 ICR/DSCR、无借款时的借款偿还期、基准 NPV ≤ 0 时的敏感度系数）。');
+    note('IRR 求解口径：在 −99.99%～1000% 内扫描净现值变号区间并二分求根；现金流多次变号时可能存在多个根，取最小非负根并在页面与报告中提示；净现值始终不变号（如各期现金流全为非负）则视为无解。');
     note('页面、Word 报告与本工作簿均使用同一份当前参数与同一套计算模型实时生成；中间计算采用未舍入数据，显示值为四舍五入结果。');
     note('时点口径：现金流量表列 t 中，投资类支出按年初计入（t = 年份 − 1），经营类收支按年末计入（t = 年份），回收固定资产余值与流动资金在期末 t = N。');
     sec('三、与原工作簿的差异（均已核对并在对应附表脚注说明）');
@@ -1985,15 +2007,22 @@
     // 一、评价结论
     blocks.push({ type: 'heading', level: 1, text: '一、评价结论' });
     var criteria = judgeCriteria(ind.all_post, g);
-    var feasible = criteria.every(function (c) { return c.pass; });
     var nFail = criteria.filter(function (c) { return !c.pass && !c.na; }).length;
     var nNa = criteria.filter(function (c) { return c.na; }).length;
+    // 三态结论与页面 verdict 同口径
+    var rState = nFail > 0 ? 'bad' : (nNa > 0 ? 'na' : 'ok');
+    var rConcl = rState === 'ok' ? '项目在财务上可行。' : (rState === 'bad' ? '项目未达到基准要求。' : '项目无法完全判断。');
+    var rConclColor = rState === 'ok' ? '0E7A55' : (rState === 'bad' ? 'B91C1C' : 'B45309');
+    var rConclSub;
+    if (rState === 'ok') rConclSub = '全部投资·所得税后 4 项基准判断全部满足。';
+    else if (rState === 'bad') rConclSub = '共有 ' + nFail + ' 项基准判断未满足' + (nNa ? '、' + nNa + ' 项无法判断' : '') + '（见下表）。';
+    else rConclSub = '全部投资·所得税后 4 项基准判断中，' + (4 - nNa) + ' 项满足、' + nNa + ' 项无法判断（见下表），不据此判定为可行或不可行。';
     blocks.push({
       type: 'para', size: 22,
       runs: [
         { t: '结论：', b: true },
-        { t: feasible ? '项目在财务上可行。' : '项目未达到基准要求。', b: true, color: feasible ? '0E7A55' : 'B91C1C' },
-        { t: feasible ? '全部投资·所得税后 4 项基准判断全部满足。' : '共有 ' + nFail + ' 项基准判断未满足' + (nNa ? '、' + nNa + ' 项无法判断' : '') + '（见下表）。' }
+        { t: rConcl, b: true, color: rConclColor },
+        { t: rConclSub }
       ]
     });
     blocks.push({
@@ -2048,7 +2077,7 @@
         { cells: ['盈亏平衡点 BEP', s.bep === null ? '不适用' : fmtPct(s.bep), '正常年固定成本 ÷（营业收入 − 税金及附加 − 可变成本）'] },
         { cells: ['利息备付率 ICR', s.icr === null ? '不适用' : fmt2(s.icr) + ' 倍', '参考标准 ≥ 2'] },
         { cells: ['偿债备付率 DSCR', s.dscr === null ? '不适用' : fmt2(s.dscr) + ' 倍', '参考标准 ≥ 1.3'] },
-        { cells: ['借款偿还期', fmt2(s.repayPeriod) + ' 年', '运营期 ' + R.O + ' 年内还清'] }
+        { cells: ['借款偿还期', s.repayPeriod === null ? '—' : fmt2(s.repayPeriod) + ' 年', s.repayPeriod === null ? '无建设投资借款与流动资金借款，不适用' : '运营期 ' + R.O + ' 年内还清'] }
       ].map(function (r) { return { kind: 'data', cells: r.cells }; }),
       align: ['left', 'right', 'left'], widths: [1.6, 1.3, 3.6]
     });
@@ -2078,13 +2107,15 @@
     var byKey = {};
     sens.rows.forEach(function (r) { byKey[r.key] = r; });
     var sensRows = [];
+    var hasCoefW = sens.rows.some(function (r) { return r.coef !== null; });
     sens.order.forEach(function (k, idx) {
       var r = byKey[k];
       if (!r) return;
+      var top = hasCoefW && idx === 0;
       sensRows.push({
-        kind: idx === 0 ? 'key' : 'data',
+        kind: top ? 'key' : 'data',
         cells: [
-          String(idx + 1), r.label + (idx === 0 ? '（最敏感）' : ''),
+          String(idx + 1), r.label + (top ? '（最敏感）' : ''),
           fmtMoney(r.minus), fmtMoney(r.base), fmtMoney(r.plus),
           r.coef === null ? '不适用' : (r.coef >= 0 ? '+' : '') + r.coef.toFixed(4),
           r.critical === null || !isFinite(r.critical) ? '—' : (r.critical >= 0 ? '+' : '') + (r.critical * 100).toFixed(2) + '%'
@@ -2097,7 +2128,7 @@
       rows: sensRows, align: ['center', 'left', 'right', 'right', 'right', 'right', 'right'],
       widths: [0.5, 1.6, 1.1, 1.1, 1.1, 1.1, 0.9],
       note: [
-        '敏感度系数 S = [NPV(+δ) − NPV(−δ)] ÷ NPV(0) ÷ (2δ)，S > 0 同向变动，|S| 越大越敏感；基准 NPV ≤ 0 时 S 不适用。临界点 = −NPV(0) ÷ 斜率（线性近似），即使基准 NPV ≤ 0 也可计算。',
+        '敏感度系数 S = [NPV(+δ) − NPV(−δ)] ÷ NPV(0) ÷ (2δ)，S > 0 同向变动，|S| 越大越敏感；基准 NPV ≤ 0 时 S 不适用，此时按因素原始顺序列示、不标注“最敏感”。临界点 = −NPV(0) ÷ 斜率（线性近似），即使基准 NPV ≤ 0 也可计算。',
         '因素调整规则：建设投资 → 建筑工程单价、设备购置费、其他费用（土地征用费、开办费、专利技术使用费）同比例变动；营业收入 → 产品单价；经营成本 → 单位产品原材料成本、单位产品燃料动力成本、人均年工资福利费、修理费率同比例变动。'
       ]
     });
@@ -2127,7 +2158,7 @@
     // 七、口径说明与原工作簿差异
     blocks.push({ type: 'heading', level: 1, text: '七、口径说明与原工作簿差异', pageBreak: true });
     blocks.push({ type: 'para', size: 20, text: '基本口径：按融资后财务评价口径复现课程案例；金额单位万元，显示保留 2 位小数，所有中间计算按未舍入数据进行。时点约定：计算期 N = 建设期 B + 运营期 O；t = 0 为建设起点（第 1 年初），t = k 为第 k 年末；投资类支出按年初计入（列 t = 年份 − 1），经营类收支按年末计入（列 t = 年份），回收固定资产余值与流动资金在期末 t = N。' });
-    blocks.push({ type: 'para', size: 20, text: '主要规则：① 建设期利息按当年借款当年全年计息（与原工作簿一致，不采用按半年计息的惯例），逐年复利并计入长期借款本金；② 增值税 =（营业收入 − 外购原材料 − 外购燃料动力）× 税率 ÷（1 + 税率），算式为负时按 0 计（进项留抵结转，附加税随之为 0）；③ 所得税 = max（利润总额，0）× 所得税率；④ IRR 存在多个正根时取最小非负根并提示，无解显示「无法求解」；计算期内累计净现金流量始终为负时回收期显示「计算期内未回收」；分母 ≤ 0 的指标显示「不适用」；⑤ 判定基准：全部投资·所得税后 NPV ≥ 0、IRR ≥ 基准收益率、静态 / 动态回收期 ≤ 各自基准；正常年 ICR ≥ 2、DSCR ≥ 1.3 仅作偿债能力参考提示。' });
+    blocks.push({ type: 'para', size: 20, text: '主要规则：① 建设期利息按当年借款当年全年计息（与原工作簿一致，不采用按半年计息的惯例），逐年复利并计入长期借款本金；② 增值税 =（营业收入 − 外购原材料 − 外购燃料动力）× 税率 ÷（1 + 税率），算式为负时按 0 计（进项留抵结转，附加税随之为 0）；③ 所得税 = max（利润总额，0）× 所得税率；④ IRR 在 −99.99%～1000% 内扫描变号并二分求根：存在多个根时取最小非负根并提示，无变号（净现值始终同号）或根高于 1000% 的极端情形显示「无法求解」；计算期内累计净现金流量始终为负时回收期显示「计算期内未回收」；分母 ≤ 0 的指标显示「不适用」，无建设投资借款且无流动资金借款时借款偿还期显示「—」；⑤ 判定基准：全部投资·所得税后 NPV ≥ 0、IRR ≥ 基准收益率、静态 / 动态回收期 ≤ 各自基准；结果「无法求解 / 未回收」且计算期未超过对应基准时记为「无法判断」，此时 4 项中无不满足项则结论为「无法完全判断」；正常年 ICR ≥ 2、DSCR ≥ 1.3 仅作偿债能力参考提示。' });
     blocks.push({
       type: 'table', title: '与原工作簿的差异（均已核对并在对应附表脚注说明）',
       head: ['#', '原工作簿位置 / 问题', '本系统处理'],
@@ -2139,10 +2170,10 @@
     blocks.push({ type: 'heading', level: 1, text: '八、编制说明' });
     [
       '本报告由《投资项目财务评估系统》基于当前输入参数实时计算生成，页面、Word 报告、Excel 数据表与 PDF 打印版使用同一数据版本。',
-      '数据来源：课程案例工作簿《项目融资后财务分析报表—案例（最终稿820）.xls》的「基础数据」表（示例参数），并与《20261124.xls》《20261125（打印）.pdf》核对一致。',
+      '数据来源：课程案例工作簿《项目融资后财务分析报表—案例（最终稿820）.xls》的「基础数据」表（示例参数），并与《20261124.xls》《20261125（打印）.docx》核对一致。',
       '本算例为工程经济学课程教学案例（虚拟项目），仅用于财务评价方法的演示与练习，不构成对任何真实项目的投资结论或决策依据。',
       '系统为纯前端离线工具（HTML + CSS + JavaScript），不加载外部资源、不上传数据、不保存历史方案；刷新页面即回到示例算例。',
-      '特殊显示约定：不适用（分母 ≤ 0 等）、计算期内未回收（回收期无解）、无法求解（IRR 无解）；IRR 多解时提示并取最小非负根。图表（年度现金流量图、敏感性图）以网页与 PDF 打印版展示为准，本报告与 Excel 数据表提供结构化表格。'
+      '特殊显示约定：不适用（分母 ≤ 0 等）、计算期内未回收（回收期无解）、无法求解（IRR 在 −99.99%～1000% 内无解）；IRR 多解时提示并取最小非负根。图表（年度现金流量图、敏感性图）以网页与 PDF 打印版展示为准，本报告与 Excel 数据表提供结构化表格。'
     ].forEach(function (t) { blocks.push({ type: 'bullet', text: t, size: 19 }); });
     blocks.push({ type: 'para', text: '—— 报告完 ——', align: 'center', color: '64748B', size: 18, spaceBefore: 200 });
 
@@ -2187,6 +2218,70 @@
     c.removeAttribute('id');
     return c.outerHTML;
   }
+  // 打印宽表拆分：年份/时点列超过 13 列时，按“固定列（序号、项目、合计等）+ 最多 10 个年份/时点列”分为多个分片（续表），
+  // 避免宽表在 A4 纵向打印时被压缩到不可读或溢出页宽。仅作用于打印报告 DOM（#printReport），不影响页面明细表与 Word / Excel 导出。
+  var PRINT_MAX_PERIOD_COLS = 10;
+  function splitWidePrintTables(host) {
+    if (!host) return false;
+    var tables = host.querySelectorAll('.pr-detail table.fin-table');
+    var anySplit = false;
+    for (var i = 0; i < tables.length; i++) {
+      (function (tbl) {
+        var theadRow = tbl.querySelector('thead tr');
+        if (!theadRow) return;
+        var ths = Array.prototype.slice.call(theadRow.children);
+        var period = [], c;
+        for (c = 0; c < ths.length; c++) {
+          if (ths[c].hasAttribute('data-year') || ths[c].hasAttribute('data-t')) period.push(c);
+        }
+        if (period.length <= 13) return;
+        var isFixed = [];
+        for (c = 0; c < ths.length; c++) isFixed[c] = true;
+        period.forEach(function (ci) { isFixed[ci] = false; });
+        var chunks = [];
+        for (var p = 0; p < period.length; p += PRINT_MAX_PERIOD_COLS) chunks.push(period.slice(p, p + PRINT_MAX_PERIOD_COLS));
+        function lab(th) {
+          var first = '';
+          for (var k = 0; k < th.childNodes.length; k++) {
+            if (th.childNodes[k].nodeType === 3) { first += th.childNodes[k].textContent; break; }
+          }
+          return cleanText(first || th.textContent);
+        }
+        function rangeText(idxs) {
+          var a = lab(ths[idxs[0]]), b = lab(ths[idxs[idxs.length - 1]]);
+          return idxs.length === 1 ? a : a + ' – ' + b;
+        }
+        var tblWrap = tbl.closest ? tbl.closest('.tbl') : null;
+        var h4 = tblWrap ? tblWrap.querySelector('.tbl-meta h4') : null;
+        var title = h4 ? cleanText(h4.textContent) : '明细表';
+        var scroll = tbl.parentNode;
+        var frag = document.createDocumentFragment();
+        chunks.forEach(function (idxs, k) {
+          var keep = [];
+          for (var x = 0; x < ths.length; x++) keep[x] = isFixed[x];
+          idxs.forEach(function (ci) { keep[ci] = true; });
+          var clone = tbl.cloneNode(true);
+          clone.classList.add('is-split');
+          var trs = clone.querySelectorAll('tr');
+          for (var r = 0; r < trs.length; r++) {
+            var cells = trs[r].children;
+            for (var j = cells.length - 1; j >= 0; j--) {
+              if (j < ths.length && !keep[j]) trs[r].removeChild(cells[j]);
+            }
+          }
+          var head = document.createElement('p');
+          head.className = 'pseg-head';
+          head.textContent = title + '（' + (k + 1) + '/' + chunks.length + '）' + rangeText(idxs);
+          frag.appendChild(head);
+          frag.appendChild(clone);
+        });
+        scroll.insertBefore(frag, tbl);
+        scroll.removeChild(tbl);
+        anySplit = true;
+      })(tables[i]);
+    }
+    return anySplit;
+  }
   function preparePrint() {
     var host = els.printReport;
     if (!host) return;
@@ -2217,7 +2312,8 @@
     html += '</section>';
     html += '<p class="pr-end">—— 报告完 ——<br>本报告由《投资项目财务评估系统》依据当前参数实时计算生成；算例为课程教学案例（虚拟项目），不构成真实项目投资结论。</p>';
     host.innerHTML = html;
-    host.className = 'print-report' + (R.N > 10 ? ' is-wide' : '');
+    var split = splitWidePrintTables(host);
+    host.className = 'print-report' + (R.N > 10 ? ' is-wide' : '') + (split ? ' has-split' : '');
     document.body.classList.add('print-ready');
   }
 
@@ -2304,9 +2400,23 @@
       resetToExample(true);
     });
 
-    // 弹窗（口径说明 / 使用说明）：打开、关闭、Esc、点遮罩、焦点归还
-    function openModal(modal) {
-      if (!modal) return;
+    // 弹窗（口径说明 / 使用说明）：打开、关闭、Esc、点遮罩、Tab 焦点陷阱、焦点归还触发按钮
+    function modalFocusables(modal) {
+      var dlg = modal.querySelector('.modal-dialog') || modal;
+      var nodes = dlg.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+      var out = [];
+      for (var i = 0; i < nodes.length; i++) {
+        var n = nodes[i];
+        if (n.disabled || n.hidden) continue;
+        if (n.getClientRects && n.getClientRects().length === 0) continue;
+        out.push(n);
+      }
+      return out;
+    }
+    function openModal(modal, opener) {
+      if (!modal || !modal.hidden) return;
+      var active = opener || document.activeElement;
+      modal._opener = (active && active !== document.body) ? active : null;
       modal.hidden = false;
       document.body.classList.add('modal-open');
       var closeBtn = modal.querySelector('.modal-close');
@@ -2317,11 +2427,12 @@
       modal.hidden = true;
       var anyOpen = (els.modalAbout && !els.modalAbout.hidden) || (els.modalHelp && !els.modalHelp.hidden);
       if (!anyOpen) document.body.classList.remove('modal-open');
-      var opener = (modal === els.modalHelp) ? els.btnHelp : els.btnAbout;
-      if (opener) opener.focus();
+      var opener = modal._opener || ((modal === els.modalHelp) ? els.btnHelp : els.btnAbout);
+      modal._opener = null;
+      if (opener && typeof opener.focus === 'function') opener.focus();
     }
-    els.btnAbout.addEventListener('click', function () { openModal(els.modalAbout); });
-    if (els.btnHelp) els.btnHelp.addEventListener('click', function () { openModal(els.modalHelp); });
+    els.btnAbout.addEventListener('click', function () { openModal(els.modalAbout, els.btnAbout); });
+    if (els.btnHelp) els.btnHelp.addEventListener('click', function () { openModal(els.modalHelp, els.btnHelp); });
     [els.modalAbout, els.modalHelp].forEach(function (m) {
       if (!m) return;
       m.addEventListener('click', function (e) {
@@ -2329,9 +2440,18 @@
       });
     });
     document.addEventListener('keydown', function (e) {
-      if (e.key !== 'Escape') return;
-      if (els.modalAbout && !els.modalAbout.hidden) closeModal(els.modalAbout);
-      else if (els.modalHelp && !els.modalHelp.hidden) closeModal(els.modalHelp);
+      var open = null;
+      if (els.modalAbout && !els.modalAbout.hidden) open = els.modalAbout;
+      else if (els.modalHelp && !els.modalHelp.hidden) open = els.modalHelp;
+      if (!open) return;
+      if (e.key === 'Escape') { e.preventDefault(); closeModal(open); return; }
+      if (e.key !== 'Tab') return;
+      var f = modalFocusables(open);
+      if (!f.length) return;
+      var first = f[0], last = f[f.length - 1], cur = document.activeElement;
+      if (!open.contains(cur)) { e.preventDefault(); first.focus(); return; }
+      if (e.shiftKey && cur === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && cur === last) { e.preventDefault(); first.focus(); }
     });
 
     // 图表口径
