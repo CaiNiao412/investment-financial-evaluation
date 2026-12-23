@@ -25,8 +25,8 @@
 
 ## 1. 在线访问
 
-- **在线版地址**：`{{ONLINE_URL}}`
-  - 如果上面仍是模板标记，说明本机这份副本尚未执行发布脚本；按[第 10 节](#10-部署到-github-pages)发布后，`deploy_to_github.py` 会自动把这一行回填为实际网址。
+- **在线版地址**：`https://cainiao412.github.io/investment-financial-evaluation/`
+  - 本地址由 `deploy_to_github.py` 发布后自动回填；换仓库或重新发布时再次运行脚本即可更新。
 - **本地使用**：直接双击 `发布版/index.html`（或开发根目录的 `index.html`）即可在 Edge / Chrome / Firefox 等现代浏览器中离线使用，无需服务器、无需联网、无需安装任何依赖。
 
 ---
@@ -419,7 +419,7 @@ python deploy_to_github.py --user <你的GitHub用户名> --dry-run
    # 核对脚本打印的“拟公开内容确认”后输入 yes；CI / 已核对过 dry-run 时可加 --yes 跳过确认
    ```
 
-   脚本会：① 校验 `发布版/` 一致性与**白名单**（只允许 8 个运行文件 + `.nojekyll`，出现原始工作簿 / 教材 / 备份 / tests / 开发记录等任何多余文件即报错退出）；② 校验令牌并查询仓库是否存在、是否为空；③ 打印并确认「拟公开内容」（仓库为公开、Pages 配置、将上传文件清单及大小、本地提交状态、远程仓库状态）；④ 用 API 创建公开仓库（若已存在则复用）；⑤ 先把根目录 `README.md` 的在线地址回填为 `https://<用户名>.github.io/<仓库名>/`（失败仅告警）；⑥ 在 `发布版/` 内 `git init`（若尚未初始化），设置**仓库级隐私友好提交身份**（不使用全局 QQ 邮箱），回填 `发布版/README.md` 的 `{{ONLINE_URL}}` 并提交；⑦ 普通推送 `main`（不强制推送；若远程已有不一致提交则报错并提示）；⑧ 开启 Pages（Deploy from a branch → `main` / root）；⑨ 轮询等待上线并访问首页校验。
+   脚本会：① 校验 `发布版/` 一致性与**白名单**（只允许 8 个运行文件 + `.nojekyll`，出现原始工作簿 / 教材 / 备份 / tests / 开发记录等任何多余文件即报错退出）；② 校验令牌并查询仓库是否存在、是否为空；③ 打印并确认「拟公开内容」（仓库为公开、Pages 配置、将上传文件清单及大小、本地提交状态、远程仓库状态）；④ 用 API 创建公开仓库（若已存在则复用）；⑤ 先把根目录 `README.md` 的在线地址回填为 `https://<用户名>.github.io/<仓库名>/`（失败仅告警）；⑥ 在 `发布版/` 内 `git init`（若尚未初始化），设置**仓库级隐私友好提交身份**（不使用全局 QQ 邮箱），回填 `发布版/README.md` 的 `https://cainiao412.github.io/investment-financial-evaluation/` 并提交；⑦ 普通推送 `main`（不强制推送；若远程已有不一致提交则报错并提示）；⑧ 开启 Pages（Deploy from a branch → `main` / root）；⑨ 轮询等待上线并访问首页校验。
 4. 完成后把网址发给老师即可。后续更新：修改代码 → 同步 `发布版/` → 重新运行脚本（自动提交并推送；已建仓库与已配置 Pages 会复用），或手动在 `发布版/` 内 `git add -A && git commit -m "…" && git push`（手动 push 同样需通过仓库级身份与凭据管理器 / 环境变量认证，不要把令牌写进 remote URL）。
 
 ### 方式 B：手动发布（无需脚本）
@@ -428,7 +428,7 @@ python deploy_to_github.py --user <你的GitHub用户名> --dry-run
 2. 把 `发布版/` 里的全部内容（`index.html`、`assets/`、`js/`、`README.md`、`.nojekyll`）上传到仓库根目录（网页「Add file → Upload files」或 `git push`）。
 3. 仓库 **Settings → Pages → Build and deployment**：Source 选 `Deploy from a branch`，Branch 选 `main`、目录 `/ (root)`，Save。
 4. 等待约 1～2 分钟，访问 `https://<你的GitHub用户名>.github.io/<仓库名>/`，确认页面正常、三种导出可用。
-5. 把根目录 `README.md` 与 `发布版/README.md` 第 1 节的 `{{ONLINE_URL}}` 同时替换成上述网址（两处保持一致，避免下次脚本核对不一致）。
+5. 把根目录 `README.md` 与 `发布版/README.md` 第 1 节的 `https://cainiao412.github.io/investment-financial-evaluation/` 同时替换成上述网址（两处保持一致，避免下次脚本核对不一致）。
 
 ### 发布注意事项
 
