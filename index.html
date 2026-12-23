@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>投资项目财务评估系统 · 融资后财务分析（课程案例）</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">FEA</div>
+      <div>
+        <h1>投资项目财务评估系统</h1>
+        <p class="brand-sub">融资后财务分析 · 某新建工业项目课程案例 · 金额单位：万元 · 纯本地离线运行</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="stateBadge" class="state-badge is-example">示例数据</span>
+      <button type="button" id="btnReset" class="btn btn-ghost">恢复示例</button>
+      <button type="button" id="btnExportDocx" class="btn btn-ghost" title="生成并下载 Word 详细评估报告（.docx）">导出 Word 报告</button>
+      <button type="button" id="btnExportXlsx" class="btn btn-ghost" title="生成并下载 Excel 数据表格（.xlsx）">导出 Excel 数据</button>
+      <button type="button" id="btnPrint" class="btn btn-ghost" title="生成完整打印版（含全部附表），在打印对话框中可另存为 PDF">打印 / 导出 PDF</button>
+      <button type="button" id="btnHelp" class="btn btn-ghost">使用说明</button>
+      <button type="button" id="btnAbout" class="btn btn-ghost">口径说明</button>
+    </div>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="panel input-panel" id="inputPanel" aria-label="参数输入">
+    <div class="panel-head">
+      <h2>参数输入</h2>
+      <p class="panel-hint">修改任一项即时重算；带 <b>%</b> 后缀的输入框请填百分数（如 10 表示 10%）。参数不合法时右侧结果全部隐藏并标明失效。</p>
+    </div>
+    <div id="errorSummary" class="error-summary" hidden></div>
+    <form id="inputForm" autocomplete="off" onsubmit="return false"></form>
+  </aside>
+
+  <section class="panel result-panel" aria-label="评价结果">
+    <div id="invalidState" class="invalid-state" hidden></div>
+
+    <div id="resultContent" hidden>
+      <nav class="result-nav" id="resultNav" aria-label="结果区快捷导航">
+        <button type="button" data-goto-sec="verdictBox">结论</button>
+        <button type="button" data-goto-sec="cardsBox">指标卡</button>
+        <button type="button" data-goto-sec="insightsBox">评价解读</button>
+        <button type="button" data-goto-sec="cfCard">现金流量图</button>
+        <button type="button" data-goto-sec="sensCard">敏感性分析</button>
+        <button type="button" data-goto-sec="detailPanel">明细表</button>
+      </nav>
+      <div id="verdictBox"></div>
+
+      <div id="cardsBox" class="cards"></div>
+
+      <div id="insightsBox" class="insights-wrap"></div>
+
+      <div class="chart-card" id="cfCard">
+        <div class="card-head">
+          <h3>年度现金流量图</h3>
+          <label class="sel-wrap">口径
+            <select id="caliberSelect">
+              <option value="all_post">全部投资 · 所得税后</option>
+              <option value="all_pre">全部投资 · 所得税前</option>
+              <option value="eq_post">项目资本金 · 所得税后</option>
+              <option value="eq_pre">项目资本金 · 所得税前</option>
+            </select>
+          </label>
+        </div>
+        <div class="chart-legend">
+          <span><i class="sw sw-pos"></i>净现金流入（柱）</span>
+          <span><i class="sw sw-neg"></i>净现金流出（柱）</span>
+          <span><i class="sw sw-line"></i>累计净现金流量（线）</span>
+          <span><i class="sw sw-build"></i>建设期</span>
+          <span><i class="sw sw-op"></i>运营期</span>
+        </div>
+        <div id="cashFlowChart" class="chart-body"></div>
+        <p class="chart-sub" id="cfSub"></p>
+      </div>
+
+      <div class="chart-card" id="sensCard">
+        <div class="card-head">
+          <h3>敏感性分析</h3>
+          <span class="hint" id="sensHint"></span>
+        </div>
+        <div id="sensChart" class="chart-body"></div>
+        <p class="trial-chip" id="trialChip" hidden></p>
+        <p class="chart-sub">横条为敏感度系数 S（|S| 越大越敏感；0 右侧同向变动、左侧反向变动），右侧标注 S 与临界点。悬停或 Tab 聚焦可查看 ±δ 变动后的 NPV 数值。详细数据见下方「敏感性分析」标签页。</p>
+        <div class="trial" id="sensTrial">
+          <div class="trial-head">
+            <h4>单因素试算<span class="trial-tag">仅试算，不改左侧参数；拖动滑杆 ±30% 实时重算</span></h4>
+            <div class="trial-controls">
+              <label class="sel-wrap">因素
+                <select id="trialFactor">
+                  <option value="revenue">营业收入（产品单价）</option>
+                  <option value="operatingCost">经营成本（材料/燃料/工资/修理费率）</option>
+                  <option value="investment">建设投资（建筑单价/设备购置费/其他费用）</option>
+                </select>
+              </label>
+              <button type="button" class="btn-chip" id="trialMinus" aria-label="变动幅度减少 10%">−10%</button>
+              <button type="button" class="btn-chip" id="trialReset">归零</button>
+              <button type="button" class="btn-chip" id="trialPlus" aria-label="变动幅度增加 10%">+10%</button>
+              <button type="button" class="btn-chip btn-apply" id="trialApply" title="把当前试算幅度写入左侧参数">应用到参数</button>
+            </div>
+          </div>
+          <div class="trial-slider">
+            <span class="trial-end" aria-hidden="true">−30%</span>
+            <input type="range" id="trialRange" min="-30" max="30" step="1" value="0" aria-label="单因素变动幅度（%）">
+            <span class="trial-end" aria-hidden="true">+30%</span>
+            <output id="trialVal" class="trial-val" for="trialRange">0%</output>
+          </div>
+          <div id="trialResult" class="trial-result" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <div class="detail-panel" id="detailPanel">
+        <div class="detail-head">
+          <h3>年度明细表（全套附表，逐年可查）</h3>
+          <label class="sel-wrap" id="yearFilterWrap">年份筛选
+            <select id="yearFilter"></select>
+          </label>
+        </div>
+        <div class="tab-bar" id="tabBar" role="tablist" aria-label="明细表切换"></div>
+        <div id="tabContent" class="tab-content" role="tabpanel"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  数据来源：课程案例《项目融资后财务分析报表—案例（最终稿820）.xls》《20261124.xls》与《20261125（打印）.pdf》。本算例为工程经济学课程教学案例（虚拟项目），仅用于财务评价方法的演示与练习，不构成对真实项目的投资结论。本系统为纯前端离线工具（HTML/CSS/JS，无任何外部依赖与网络请求），支持导出 Word 详细评估报告（.docx）、Excel 数据表格（.xlsx）与打印 / 另存 PDF；首版不含登录与历史方案存储，刷新页面即回到示例算例。原工作簿中存在的失效链接、硬编码数值与合计口径问题已在明细表脚注与「口径说明」中逐条列明并按统一口径重算。
+</footer>
+
+<div id="chartTip" class="chart-tip" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<!-- 口径说明弹窗 -->
+<div id="modalAbout" class="modal" hidden>
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modalAboutTitle">
+    <div class="modal-head">
+      <h3 id="modalAboutTitle">口径说明 · 计算规则 · 与原工作簿的差异</h3>
+      <button type="button" class="modal-close" data-close aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body">
+
+      <h4>一、基本口径</h4>
+      <p>本系统按<b>融资后财务评价</b>口径复现课程案例：先编制建设投资估算、流动资金估算、借款还本付息、投资使用与资金筹措、折旧、摊销、总成本费用、营业收入与税金、损益、资金来源与运用等附表，再据以编制项目全部投资现金流量表（附表 11-1）、项目资本金现金流量表（附表 11-2）与资产负债表（附表 12），最后汇总财务评价指标、盈亏平衡与敏感性分析。</p>
+      <p>金额单位为<b>万元</b>，界面与表格保留 2 位小数；百分数、回收期、倍数保留 2 位小数。<b>所有中间计算均按未舍入数据进行</b>，显示值仅供阅读，合计与指标不会因显示舍入产生误差。</p>
+
+      <h4>二、时点约定（与现金流量表列号 t 对应）</h4>
+      <ul>
+        <li>计算期 N = 建设期 B + 运营期 O（年）。「第 k 年」指列 t = k−1（年初）与列 t = k（年末）之间的一年。</li>
+        <li>t = 0 为建设起点（第 1 年初）；t = k 为第 k 年末。</li>
+        <li><b>投资类</b>（建设投资、建设期利息、项目资本金、流动资金增加额）按<b>年初</b>计入：第 k 年发生额放在列 t = k−1（建设投资 t = 0…B−1；流动资金增加额 t = B…N−1）。</li>
+        <li><b>经营类</b>（营业收入、经营成本、税金及附加、所得税、还本付息）按<b>年末</b>计入：第 k 年发生额放在列 t = k（运营期 t = B+1…N）。</li>
+        <li>回收固定资产余值、回收流动资金在计算期末 <b>t = N</b>。</li>
+      </ul>
+
+      <h4>三、主要计算规则</h4>
+      <ul>
+        <li><b>建设投资</b>：建筑工程费 = 工程量 × 单价；安装工程费 = 设备购置费 ×（1 − 运杂费率）× 安装费率；工程费用 = 建筑工程 + 设备购置 + 安装；基本预备费 =（工程费用 + 其他费用）× 基本预备费率；涨价预备费 = 工程费用 × 涨价预备费率。</li>
+        <li><b>建设期利息</b>：当年借款按<b>当年全年计息</b>（与原工作簿一致，不采用按半年计息的惯例）；以前年度累计借款与利息转为本金计息，逐年复利，计入长期借款本金。</li>
+        <li><b>固定资产原值</b>：建筑工程原值 = 建筑工程 + 预备费 + 建设期利息；设备工程原值 = 设备购置 + 安装；土地征用费为单独一类（残值率 0）。年折旧费 = 原值 ×（1 − 残值率）÷ 折旧年限（平均年限法，自投产年起）。无形资产（专利技术使用费）与其他资产（开办费）按直线法在各自年限内摊销。</li>
+        <li><b>长期借款</b>：运营期在 O 年内还清。等额本金：每年还本 = 借款本息和 ÷ O；等额本息：每年还本付息额 = 借款本息和 × i ÷ [1 − (1 + i)<sup>−O</sup>]，末年还本 = 剩余余额。付息 = 期初余额 × 年利率。</li>
+        <li><b>总成本费用</b>：外购原材料（燃料动力）= 设计产量 × 单位成本 × 生产负荷；工资及福利费 = 人数 × 人均年工资福利 × 生产负荷；修理费 = 折旧费 × 修理费率；其他费用 =（外购原材料 + 外购燃料动力 + 工资及福利费）× 综合费率；经营成本 = 外购原材料 + 外购燃料动力 + 工资及福利费 + 修理费 + 其他费用；固定成本 = 修理费 + 折旧费 + 摊销费 + 利息支出；可变成本 = 总成本费用 − 固定成本。</li>
+        <li><b>增值税与附加</b>：增值税 =（营业收入 − 外购原材料 − 外购燃料动力）× 税率 ÷（1 + 税率）；算式为负（产品单价低于单位材料与燃料成本）时，当期应纳增值税按 <b>0</b> 计（差额作为进项留抵结转，附加税随之为 0）；城市维护建设税 = 增值税 × 城建税率；教育费附加 = 增值税 × 教育费附加率；营业税金及附加 = 三者之和。</li>
+        <li><b>利润与分配</b>：利润总额 = 营业收入 − 营业税金及附加 − 总成本费用；所得税 = max（利润总额，0）× 所得税率；税后利润 = 利润总额 − 所得税；盈余公积金、盈余公益金 = 税后利润 × 比例（税后利润 ≤ 0 时不计提）；未分配利润 = 税后利润 − 两项计提。</li>
+        <li><b>流动资金</b>：周转次数 = 360 ÷ 最低周转天数；分项按对应年成本费用 ÷ 周转次数估算（详见附表 2 脚注）；流动资金 = 流动资产 − 流动负债；流动资金借款 = 本年增加额 × 借款比例；流动资金利息 = 当年流动资金 × 借款比例 × 年利率。</li>
+        <li><b>偿债指标</b>：利息备付率 ICR =（利润总额 + 利息支出）÷ 利息支出；偿债备付率 DSCR =（税后利润 + 折旧 + 摊销 + 利息支出）÷（还本 + 付息）；分母 ≤ 0 时显示「—」（不适用）。</li>
+        <li><b>财务指标</b>：NPV = Σ NCF<sub>t</sub> ÷ (1 + i<sub>c</sub>)<sup>t</sup>（i<sub>c</sub> 为基准收益率）；IRR 为使 NPV = 0 的折现率（在 −99.99%～1000% 内扫描全部变号区间并用二分法求解，存在多个正根时取最小非负根并提示）；静态回收期 = (T − 1) + |上年累计净现金流量| ÷ 第 T 年净现金流量（T 为累计净现金流量首次 ≥ 0 的年份，<b>按年内均匀回收插值</b>）；动态回收期同法但用折现后的净现金流量。计算期内累计净现金流量始终为负时显示「计算期内未回收」；现金流无正负变号或求不出根时 IRR 显示「无法求解」。</li>
+        <li><b>收益指标</b>：总投资收益率 ROI = 正常年息税前利润（利润总额 + 利息支出）÷ 项目总投资；资本金净利润率 ROE = 正常年税后利润 ÷ 项目资本金；盈亏平衡点 BEP = 正常年固定成本 ÷（营业收入 − 税金及附加 − 可变成本）（分母 ≤ 0 时为不适用）。正常年 = 首个生产负荷达到 100% 的运营年（没有则取最后一年）。</li>
+      </ul>
+
+      <h4>四、判定基准（右侧结论）</h4>
+      <p>以<b>全部投资 · 所得税后</b>口径的 4 项基准判断：NPV ≥ 0；IRR ≥ 基准收益率（默认 10%）；静态投资回收期 ≤ 基准静态回收期（默认 5.0 年）；动态投资回收期 ≤ 基准动态回收期（默认 5.7 年）。4 项全部满足为「财务可行」，否则为「未达基准」并逐一列出未满足项。基准值均可在左侧修改。正常年 ICR ≥ 2、DSCR ≥ 1.3 作为偿债能力的<b>参考标准</b>单独提示，不参与可行性判定。</p>
+      <p>三种特殊显示严格区分：<b>不适用</b>（如分母 ≤ 0 的 ICR/DSCR、基准 NPV ≤ 0 时的敏感度系数）、<b>计算期内未回收</b>（回收期无解）、<b>无法求解</b>（IRR 无解或多解提示）。</p>
+
+      <h4>五、敏感性分析</h4>
+      <p>分析指标为全部投资 · 所得税后 NPV。各因素按 ±δ（默认 ±10%，可在左侧修改）变动后，以同一套报表逻辑完整重算（建设期利息、折旧、税费、流动资金等联动），不是简单的线性估算。</p>
+      <ul>
+        <li>敏感度系数 S = [NPV(+δ) − NPV(−δ)] ÷ NPV(0) ÷ (2δ)；S &gt; 0 为同向变动，|S| 越大越敏感。基准 NPV ≤ 0 时 S 不适用（显示「不适用」），临界点仍可计算。</li>
+        <li>临界点 = −NPV(0) ÷ 斜率，斜率 = [NPV(+δ) − NPV(−δ)] ÷ (2δ)（线性近似），即该因素变动到使 NPV = 0 的幅度。</li>
+        <li>因素调整规则：建设投资 → 建筑工程单价、设备购置费、其他费用（土地征用费/开办费/专利技术使用费）同比例变动；营业收入 → 产品单价；经营成本 → 单位产品原材料成本、单位产品燃料动力成本、人均年工资福利费、修理费率同比例变动（其他费用综合费率不变）。</li>
+      </ul>
+
+      <h4>六、与原工作簿的差异（均已核对并在对应附表脚注说明）</h4>
+      <table>
+        <thead><tr><th>#</th><th>原工作簿位置 / 问题</th><th>本系统处理</th></tr></thead>
+        <tbody id="diffTableBody">
+          <tr><td>1</td><td>附表 11-1「回收固定资产余值」J7 = 3,253.12，为失效外部链接（打印版、附表 11-2、附表 5 均为 3,370.39616）</td><td>统一采用期末固定资产净值 3,370.40</td></tr>
+          <tr><td>2</td><td>附表 11-1 税后静态投资回收期 D21 = 4.11 为手工常数，与表内累计净现金流量不符</td><td>按表内数据插值重算 4.57 年（= 4 + 2,286.21 ÷ 3,992.22）</td></tr>
+          <tr><td>3</td><td>附表 7 合计列 C14（其他费用）把修理费纳入计费基数，得 1,261.21；导致 C15 总成本 29,816.80、C18 经营成本 26,485.38 偏高 20.21</td><td>其他费用按各年之和 1,241.00，总成本合计 29,796.60、经营成本合计 26,465.17，与附表 11-1 一致</td></tr>
+          <tr><td>4</td><td>「盈亏平衡分析和敏感行分析」页为教材例 3-3 的旧数据（NPV 228.91、因素「期初投资/营业收入/经营成本」、S 为 −4.36/216.11/−10.74），与本案例无关</td><td>按本案例参数重新计算盈亏平衡点与敏感性（指标 NPV，因素 营业收入/经营成本/建设投资）</td></tr>
+          <tr><td>5</td><td>汇总表备注写基准回收期 4.5 / 5.0 年，与基础数据 C15 = 5、C16 = 5.7 不一致</td><td>默认取基础数据 5.0 / 5.7 年（左侧可改）</td></tr>
+          <tr><td>6</td><td>附表 3 第 2.1 行名为「净利润」，实际引用的是损益表「利润总额」</td><td>沿用原表口径并加注说明（仅作偿还本金来源参考）</td></tr>
+          <tr><td>7</td><td>汇总表给利息备付率/偿债备付率标注「%」单位</td><td>按倍数列示（倍），参考标准 2 倍 / 1.3 倍</td></tr>
+          <tr><td>8</td><td>附表 10 第 2.3 行流动资金「合计」列引用附表 2 的 I15（=0）</td><td>按各年之和列示 1,961.71</td></tr>
+          <tr><td>9</td><td>汇总表页为空；「20261124.xls」「20261124（空）.xls」不含汇总指标/为空白模板</td><td>按各附表数据计算全部汇总指标并展示在「评价汇总」标签页与摘要卡片</td></tr>
+          <tr><td>10</td><td>20261124.xls 与 820 版核心数据一致（仅清理了失效链接、设备运杂费率 C23 = 0 等）</td><td>示例参数取值与两版一致，结果相同</td></tr>
+          <tr><td>11</td><td>增值税简化算式（收入 − 原材料 − 燃料）× 税率 ÷（1 + 税率）未处理负值：单价低于单位材料与燃料成本时会出现负增值税与负附加，虚增利润</td><td>算式为负时按 0 计（应纳增值税不为负，差额留抵结转），附加税随之为 0；示例与所有增值税为正的方案结果不变</td></tr>
+        </tbody>
+      </table>
+
+      <h4>七、数据来源与离线说明</h4>
+      <ul>
+        <li>示例算例参数取自《项目融资后财务分析报表—案例（最终稿820）.xls》的「基础数据」表，并与《20261124.xls》《20261125（打印）.pdf》核对一致。</li>
+        <li>本算例为工程经济学<b>课程教学案例（虚拟项目）</b>，仅用于财务评价方法的演示与练习，不构成对真实项目的投资结论或决策依据。</li>
+        <li>本页面为纯静态文件（HTML + CSS + JavaScript），不加载任何外部脚本、字体、图片或网络资源，断网可用；不使用 Cookie / localStorage，刷新即复位，不含登录与历史方案存储。</li>
+        <li>金额单位万元；时点与融资口径见上文第一、二节；全部结果由当前左侧参数实时计算，未写死任何答案数字。</li>
+        <li>导出与打印：Word 报告（.docx）、Excel 数据表（.xlsx）与打印 / PDF 版均由当前参数实时生成，与页面显示同一数据版本；刷新页面即复位，如需保留修改后的结果请先导出。</li>
+      </ul>
+
+    </div>
+  </div>
+</div>
+
+<!-- 使用说明弹窗 -->
+<div id="modalHelp" class="modal" hidden>
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modalHelpTitle">
+    <div class="modal-head">
+      <h3 id="modalHelpTitle">使用说明 · 快速上手 · 导出与打印</h3>
+      <button type="button" class="modal-close" data-close aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body help-body">
+
+      <h4>一、五步上手</h4>
+      <ol>
+        <li>打开页面即载入课程案例示例算例（建设期 2 年、运营期 4 年，负荷 60% / 80% / 100% / 100%）。右侧自上而下为：结论与判定依据 → 四张指标卡 → 评价解读 → 年度现金流量图 → 敏感性分析与单因素试算 → 年度明细表。</li>
+        <li>在左侧「参数输入」修改任一数值即实时重算（带 <b>%</b> 后缀的输入框填百分数，如填 10 表示 10%）。被修改的字段标「已改」，顶栏徽标变为「已修改」。若参数不合法，右侧结果全部隐藏并提示「旧结果已失效」，修正后自动恢复。</li>
+        <li>用结果区顶部的快捷导航跳转各区块；「评价解读」由当前结果自动生成，依次说明盈利能力、偿债能力、财务生存能力、盈亏平衡、敏感性与增值税留抵提示。</li>
+        <li>在「单因素试算」选择因素并拖动滑杆（或点 −10% / +10%），实时查看变动后的 NPV、IRR、回收期与是否达标；试算<b>不改变</b>左侧参数，点「应用到参数」才会写入。试算进行中图表上方会显示「试算中」提示条。</li>
+        <li>在「年度明细表」切换 15 个标签页（评价汇总、附表 1～12、敏感性分析）逐年核对，可用「年份筛选」只看某一年；导出与打印始终输出全部年份。</li>
+      </ol>
+
+      <h4>二、导出与打印（三种交付格式）</h4>
+      <table>
+        <thead><tr><th>按钮</th><th>格式</th><th>内容与用途</th></tr></thead>
+        <tbody>
+          <tr><td>导出 Word 报告</td><td>.docx</td><td>完整的《投资项目财务评估报告》：封面信息、一 评价结论（含 4 项基准判断表与偿债/生存能力）、二 主要财务评价指标（四口径指标表 + ROI/ROE/BEP/ICR/DSCR 表）、三 评价解读、四 敏感性分析表、五 评价汇总表、六 明细附表（附表 1～12 全部年份 + 指标计算块 + 脚注）、七 口径说明与 11 项差异、八 编制说明。可在 Word / WPS 中继续编辑、排版与打印。</td></tr>
+          <tr><td>导出 Excel 数据</td><td>.xlsx</td><td>17 个工作表：「评价汇总」「附表1～附表12」「敏感性分析」「输入参数」「说明」。金额、百分比、敏感度系数以<b>数值型</b>写入并带显示格式（可复核、可继续计算）；「输入参数」表列出全部参数的当前值与示例值并标注是否修改。</td></tr>
+          <tr><td>打印 / 导出 PDF</td><td>打印版</td><td>自动生成完整打印报告（结论、指标卡、评价解读、当前口径的现金流量图与敏感性图、评价汇总与<b>全部附表</b>，不再局限于当前标签页与年份筛选）。在浏览器打印对话框选择「另存为 PDF」即可得到 PDF 文件；建议 A4 纵向、勾选「背景图形」。</td></tr>
+        </tbody>
+      </table>
+      <p>三种导出均由当前参数实时生成，与页面使用同一数据版本；参数校验未通过时导出与打印按钮不可用。图表以页面/PDF 展示为准，Word 与 Excel 中为结构化表格与数据。</p>
+
+      <h4>三、数值与特殊显示</h4>
+      <ul>
+        <li>金额单位万元；中间计算不舍入，显示保留 2 位小数；百分数、回收期、倍数保留 2 位小数，敏感度系数保留 4 位小数；「—」表示该格无数据、不适用或为 0（见表下注释）。</li>
+        <li><b>不适用</b>：指标分母 ≤ 0（如无利息支出时的 ICR/DSCR、基准 NPV ≤ 0 时的敏感度系数）。</li>
+        <li><b>计算期内未回收</b>：累计净现金流量始终为负，回收期无解。</li>
+        <li><b>无法求解</b>：IRR 在 −99.99%～1000% 内无解；存在多解时取最小非负根并加「（多解）」提示。</li>
+      </ul>
+
+      <h4>四、口径、数据来源与案例声明</h4>
+      <ul>
+        <li>时点约定、公式与判定基准详见顶栏「口径说明」（含与原工作簿的 11 项差异及处理）。</li>
+        <li>示例参数取自课程案例工作簿《项目融资后财务分析报表—案例（最终稿820）.xls》「基础数据」表。本算例为工程经济学<b>课程教学案例（虚拟项目）</b>，仅用于方法演示与练习，不构成对真实项目的投资结论或决策依据。</li>
+      </ul>
+
+      <h4>五、离线与隐私</h4>
+      <p>纯静态 HTML / CSS / JavaScript，不加载外部脚本、字体、图片，不发起任何网络请求，不使用 Cookie / localStorage，不上传数据；刷新页面即回到示例算例。导出文件在本机浏览器内直接生成，不经过服务器。</p>
+
+      <h4>六、在线访问与反馈</h4>
+      <p>在线版通过 GitHub Pages 发布（仓库首页的 README 说明了项目做法、用法与发布流程）；若通过老师或同学分享的链接访问，以该链接为准。使用中如遇问题或有改进建议，可在 GitHub 仓库提交 Issue（本页面本身不加载任何外部资源，打开链接需要联网）。</p>
+
+    </div>
+  </div>
+</div>
+
+<!-- 打印 / 导出 PDF 专用完整报告（屏幕隐藏，打印时由脚本填充并在 print-ready 状态下显示） -->
+<div id="printReport" class="print-report" aria-hidden="true"></div>
+
+<script src="js/engine.js"></script>
+<script src="js/example.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/export.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
